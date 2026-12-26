@@ -1,0 +1,29 @@
+MEDHA v5 - single APK with the model inside
+
+1. Extract this ZIP to a new folder and open it in VS Code.
+2. Copy your REAL model file (about 1 GB, not the tiny Git LFS pointer) to
+     android\app\src\main\assets\models\Qwen3-1.7B-Q4_K_M.gguf
+3. Run one at a time:
+     flutter clean
+     flutter pub get
+     flutter analyze
+     flutter test
+     flutter run
+4. Single APK:
+     flutter build apk --release --target-platform android-arm64
+   Output: build\app\outputs\flutter-apk\app-release.apk
+
+Test the APK on a phone without the model. First launch copies the model, so
+wait a few minutes. The phone needs space for the APK plus a second copy.
+
+WHAT TO TRY
+- Gear icon: theme, memory, diagnostics, about.
+- Folder icon: search names and contents; calendar (next 7 days).
+- Paper clip: a text file or PDF (first 6000 characters).
+- Planner: alarm icon sets a reminder.
+
+LIMITS
+- Tap a calendar event to edit it in your calendar app.
+- Reminders can be a few minutes late and are lost if the phone restarts.
+- Release uses your debug key. Google Play will not accept an APK this large.
+- Read the Qwen model licence before sharing the APK.

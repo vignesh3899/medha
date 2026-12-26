@@ -2,6 +2,9 @@
 package com.example.nexus_ai
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.Intent
+import android.provider.CalendarContract
 import com.arm.aichat.AiChat
 import com.arm.aichat.InferenceEngine
 import io.flutter.embedding.android.FlutterActivity
@@ -16,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -40,7 +44,9 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var inferenceEngine: InferenceEngine
 
+    private lateinit var tools: Tools
     private var modelReady = false
+    private var used = false
     private var generationJob: Job? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -79,6 +85,10 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        tools = Tools(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "medha/tools")
+            .setMethodCallHandler { call, result -> tools.handle(call, result) }
+
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             EVENT_CHANNEL
@@ -96,9 +106,15 @@ class MainActivity : FlutterActivity() {
 
                 generationJob = scope.launch {
                     try {
-                        if (!modelReady) {
-                            ensureModelLoaded()
+                        // The app sends the full history each time, so reset the
+                        // engine to avoid duplicated or cross-chat context.
+                        if (used) {
+                            inferenceEngine.cleanUp()
+                            modelReady = false
+                            used = false
                         }
+                        ensureModelLoaded()
+                        used = true
 
                         inferenceEngine.sendUserPrompt(prompt, 512).collect { token ->
                             events.success(token)
@@ -131,6 +147,18 @@ class MainActivity : FlutterActivity() {
 
             val modelFile = File(modelDirectory, MODEL_NAME)
 
+            // First launch: copy the model out of the APK. Rename at the end so
+            // an interrupted copy is never mistaken for a complete model.
+            if (modelFile.length() < 1_000_000) withContext(Dispatchers.IO) {
+                val part = File(modelDirectory, "$MODEL_NAME.part")
+                assets.open("models/$MODEL_NAME").use { input ->
+                    part.outputStream().use { input.copyTo(it, 1 shl 20) }
+                }
+                check(part.length() > 1_000_000) { "Model in APK is only a Git LFS pointer" }
+                modelFile.delete()
+                check(part.renameTo(modelFile)) { "Could not save the model" }
+            }
+
             if (!modelFile.exists()) {
                 throw IllegalStateException(
                     "Model file not found: ${modelFile.absolutePath}"
@@ -154,6 +182,16 @@ class MainActivity : FlutterActivity() {
 
             modelReady = true
         }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        tools.onResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, grants)
+        tools.onPermission(code, grants)
     }
 
     override fun onDestroy() {
