@@ -1,0 +1,35 @@
+NEXUS AI - first milestone (Windows 10/11 + VS Code)
+
+WHAT WORKS IN CODE: chat screen, saved history, new/continue/rename/delete/search.
+Also: memory and clear-history screen.
+AI replies need the steps in LLAMA_SETUP.txt.
+NOT BUILT: files/PDF, calendar, reminders, planner, full settings, diagnostics. Nothing here has been compiled or run.
+
+1. Install Git (https://git-scm.com), VS Code (https://code.visualstudio.com),
+   Android Studio (https://developer.android.com/studio) and Flutter stable
+   (https://docs.flutter.dev/get-started/install). Add flutter\bin to your PATH.
+2. In Android Studio's SDK Manager install the SDK, Platform-Tools and
+   Command-line Tools. In VS Code install the "Flutter" extension (adds Dart).
+3. Extract the ZIP and open the NEXUS_AI_Android_Project folder in VS Code.
+4. In the VS Code PowerShell terminal, in that folder:
+     flutter doctor --android-licenses
+     flutter doctor -v
+     flutter create . --platforms=android --org com.example --project-name nexus_ai
+     Remove-Item test\widget_test.dart -ErrorAction SilentlyContinue
+     flutter pub get
+     flutter analyze
+     flutter test
+   "flutter create" generates the android folder, which is not in this ZIP.
+5. Phone: enable Developer options and USB debugging, connect, accept the prompt.
+     flutter devices
+     flutter run
+6. Debug APK:
+     flutter build apk --debug
+     flutter install --debug
+7. Offline check: turn on airplane mode, reopen the app, and confirm that chats
+   are still there. Debug builds include INTERNET permission for Flutter tooling;
+   confirm a release manifest does not.
+
+TROUBLESHOOTING: run "flutter doctor -v" and fix items marked with a cross.
+For stale build errors: flutter clean, then flutter pub get.
+If the phone is missing: try another cable and check the USB debugging prompt.

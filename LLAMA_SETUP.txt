@@ -1,0 +1,83 @@
+CONNECT llama.cpp + QWEN (do this after the app runs with "flutter run")
+These steps are untested. llama.cpp changes often: if a name below does not
+compile, check it in the example's InferenceEngine.kt.
+
+1. In Android Studio's SDK Manager (SDK Tools) install "NDK (Side by side)"
+   and "CMake".
+2. In a folder OUTSIDE the project:
+     git clone https://github.com/ggml-org/llama.cpp
+3. Open llama.cpp\examples\llama.android in Android Studio, sync, build, and run
+   it on your phone with your GGUF file. Do not continue until this works.
+4. In your project, android\settings.gradle.kts, add (use your real path):
+     include(":lib")
+     project(":lib").projectDir = file("C:/src/llama.cpp/examples/llama.android/lib")
+5. In android\app\build.gradle.kts add:
+     dependencies {
+         implementation(project(":lib"))
+         implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+     }
+   Copy any plugins that lib\build.gradle.kts needs into settings.gradle.kts,
+   using the versions from the example. Set the app's minSdk to at least the
+   lib's minSdk (it may be higher than Android 10) and abiFilters to arm64-v8a.
+6. Replace android\app\src\main\kotlin\com\example\nexus_ai\MainActivity.kt:
+
+package com.example.nexus_ai
+
+import com.arm.aichat.AiChat
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.*
+import java.io.File
+
+class MainActivity : FlutterActivity() {
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var job: Job? = null
+    private val ai by lazy { AiChat.getInferenceEngine(applicationContext) }
+    private val model by lazy { File(filesDir, "model.gguf") }
+    private var loaded = false
+
+    override fun configureFlutterEngine(engine: FlutterEngine) {
+        super.configureFlutterEngine(engine)
+        val messenger = engine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "nexus/ai").setMethodCallHandler { call, result ->
+            if (call.method == "ready") result.success(model.exists())
+            else result.notImplemented()
+        }
+        EventChannel(messenger, "nexus/ai/tokens").setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(args: Any?, sink: EventChannel.EventSink) {
+                    job = scope.launch {
+                        try {
+                            // Reload so one chat never sees another's context.
+                            if (loaded) ai.cleanUp()
+                            ai.loadModel(model.absolutePath)
+                            loaded = true
+                            ai.sendUserPrompt(args as String)
+                                .collect { sink.success(it) }
+                        } catch (e: Exception) {
+                            sink.error("AI", e.message, null)
+                        }
+                        sink.endOfStream()
+                    }
+                }
+                override fun onCancel(args: Any?) { job?.cancel() }
+            })
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+}
+
+   Reloading per message is slow but simple. The engine may also need a moment
+   to initialise before loadModel; see how the example app waits for it.
+7. Copy the model into the app (debug build installed, phone connected), from
+   the folder holding the file, renamed to model.gguf:
+     adb push model.gguf /data/local/tmp/model.gguf
+     adb shell run-as com.example.nexus_ai mkdir -p files
+     adb shell run-as com.example.nexus_ai cp /data/local/tmp/model.gguf files/model.gguf
+     adb shell rm /data/local/tmp/model.gguf
+8. flutter run, then send a message. Test again in airplane mode.

@@ -1,0 +1,45 @@
+﻿# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+
+# Android / Gradle
+.gradle/
+local.properties
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Models
+*.gguf
+*.bin
+*.onnx
+*.safetensors
+
+# Secrets
+.env
+.env.*
+!.env.example
+key.properties
+*.jks
+*.keystore
+secrets/
+**/secrets/
+
+# Generated packages
+*.apk
+*.aab
+
+# OS
+.DS_Store
+Thumbs.db
