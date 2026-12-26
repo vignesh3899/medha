@@ -2,6 +2,9 @@
 package com.example.nexus_ai
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.Intent
+import android.provider.CalendarContract
 import com.arm.aichat.AiChat
 import com.arm.aichat.InferenceEngine
 import io.flutter.embedding.android.FlutterActivity
@@ -40,7 +43,9 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var inferenceEngine: InferenceEngine
 
+    private var pick: MethodChannel.Result? = null
     private var modelReady = false
+    private var used = false
     private var generationJob: Job? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -79,6 +84,31 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "medha/tools")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "calendar" -> {
+                            startActivity(Intent(Intent.ACTION_INSERT)
+                                .setData(CalendarContract.Events.CONTENT_URI)
+                                .putExtra(CalendarContract.Events.TITLE, call.arguments as String))
+                            result.success(null)
+                        }
+                        "pickText" -> {
+                            pick?.success(null)
+                            pick = result
+                            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("text/*"), 41)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    pick = null
+                    result.error("TOOL", "No app can do this", null)
+                }
+            }
+
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             EVENT_CHANNEL
@@ -96,9 +126,15 @@ class MainActivity : FlutterActivity() {
 
                 generationJob = scope.launch {
                     try {
-                        if (!modelReady) {
-                            ensureModelLoaded()
+                        // The app sends the full history each time, so reset the
+                        // engine to avoid duplicated or cross-chat context.
+                        if (used) {
+                            inferenceEngine.cleanUp()
+                            modelReady = false
+                            used = false
                         }
+                        ensureModelLoaded()
+                        used = true
 
                         inferenceEngine.sendUserPrompt(prompt, 512).collect { token ->
                             events.success(token)
@@ -153,6 +189,22 @@ class MainActivity : FlutterActivity() {
             inferenceEngine.setSystemPrompt(SYSTEM_PROMPT)
 
             modelReady = true
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 41) return
+        val result = pick ?: return
+        pick = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) return result.success(null)
+        try {
+            val buffer = CharArray(3000)
+            val count = contentResolver.openInputStream(uri)!!.bufferedReader().use { it.read(buffer) }
+            result.success(String(buffer, 0, maxOf(count, 0)))
+        } catch (e: Exception) {
+            result.error("FILE", "Could not read that file", null)
         }
     }
 

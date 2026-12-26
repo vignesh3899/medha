@@ -1,0 +1,24 @@
+MEDHA - how to run this ZIP (Windows 11 + VS Code)
+
+1. Keep your current project folder as a backup.
+2. Right-click medha-v2.zip > Extract All, to a new folder such as C:\dev\medha-v2.
+3. VS Code > File > Open Folder > the folder that contains pubspec.yaml.
+4. Connect your phone with USB debugging on.
+5. Terminal > New Terminal, then run one at a time:
+     flutter clean
+     flutter pub get
+     flutter analyze
+     flutter test
+     flutter run
+6. Do NOT uninstall the old app first: uninstalling deletes your chats and
+   the model on the phone. If the model is missing, copy it again:
+     adb push Qwen3-1.7B-Q4_K_M.gguf /sdcard/Android/data/com.example.nexus_ai/files/models/
+
+WHAT TO TRY
+- Send "hi": no <think> tags.
+- While it replies, tap Stop, then send another message.
+- Paper clip: pick a small .txt file (first 3000 characters are used), then Send.
+- Planner (list icon): add a task, tick it, tap the calendar icon.
+- Look for the new app icon on the home screen.
+
+If a step fails, copy the whole error and send it.

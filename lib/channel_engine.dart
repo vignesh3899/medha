@@ -6,20 +6,23 @@ class ChannelEngine implements AiEngine {
   static const _method = MethodChannel('nexus/ai');
   static const _tokens = EventChannel('nexus/ai/tokens');
   bool _ready = false;
+  String? _problem = 'Loading the AI model…';
 
   Future<void> init() async {
     try {
       _ready = await _method.invokeMethod<bool>('ready') ?? false;
+      _problem = null;
     } on MissingPluginException {
-      _ready = false; // Kotlin bridge not added yet
+      _problem = 'AI bridge missing in this build.';
+    } on PlatformException catch (e) {
+      _problem = 'Model not loaded: ${e.message}';
     }
   }
 
   @override
   bool get isReady => _ready;
   @override
-  String get status => 'AI model not connected. Follow LLAMA_SETUP.txt. '
-      'Messages are saved, but no reply is generated.';
+  String get status => _problem ?? 'AI model not connected.';
   @override
   Stream<String> generate(List<Map<String, String>> context) {
     final prompt =

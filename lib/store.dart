@@ -10,8 +10,12 @@ class Store {
       join(await getDatabasesPath(), 'nexus.db'),
       version: 1,
       onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
-      onOpen: (d) => d.execute('CREATE TABLE IF NOT EXISTS '
-          'memory(id INTEGER PRIMARY KEY, content TEXT NOT NULL)'),
+      onOpen: (d) async {
+        await d.execute('CREATE TABLE IF NOT EXISTS '
+            'memory(id INTEGER PRIMARY KEY, content TEXT NOT NULL)');
+        await d.execute('CREATE TABLE IF NOT EXISTS tasks('
+            'id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER)');
+      },
       onCreate: (d, _) async {
         await d.execute('CREATE TABLE conversations(id INTEGER PRIMARY KEY, '
             'title TEXT NOT NULL, created_at INTEGER, updated_at INTEGER)');

@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'tasks_page.dart';
+import 'theme.dart';
 import 'channel_engine.dart';
 import 'engine.dart';
 import 'memory_page.dart';
@@ -8,15 +12,21 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await Store.open();
   final engine = ChannelEngine();
-  await engine.init();
-  runApp(MaterialApp(
+  runApp(FutureBuilder<void>(
+    future: engine.init(),
+    builder: (_, __) => MaterialApp(
     title: 'MEDHA',
-    theme: ThemeData(colorSchemeSeed: Colors.indigo),
-    darkTheme: ThemeData(
-        colorSchemeSeed: Colors.indigo, brightness: Brightness.dark),
+    theme: medhaTheme(Brightness.light),
+    darkTheme: medhaTheme(Brightness.dark),
     home: ChatPage(store, engine),
+  ),
   ));
 }
+
+/// Hides Qwen's <think> block, including one still streaming.
+String stripThinking(String s) => s
+    .replaceAll(RegExp(r'<think>.*?(</think>|$)', dotAll: true), '')
+    .trim();
 
 class ChatPage extends StatefulWidget {
   const ChatPage(this.store, this.engine, {super.key});
@@ -32,6 +42,25 @@ class _ChatPageState extends State<ChatPage> {
   String query = '';
   String partial = '';
   bool busy = false;
+  StreamSubscription<String>? reply;
+  Completer<void>? done;
+
+  void stop() {
+    reply?.cancel();
+    if (done?.isCompleted == false) done!.complete();
+  }
+
+  Future<void> attach() async {
+    try {
+      final text = await tools.invokeMethod<String>('pickText');
+      if (text != null) input.text = 'Summarise this file:\n$text';
+    } on PlatformException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('${e.message}')));
+      }
+    }
+  }
   List<Map<String, Object?>> chats = [], messages = [];
 
   @override
@@ -78,10 +107,19 @@ class _ChatPageState extends State<ChatPage> {
           for (final r in memory)
             {'role': 'remember', 'content': r['content'] as String}
         ]);
-        await for (final token in widget.engine.generate(context)) {
-          if (mounted) setState(() => partial += token);
+        final finished = done = Completer<void>();
+        this.reply = widget.engine.generate(context).listen(
+            (token) {
+              if (mounted) setState(() => partial += token);
+            },
+            onError: finished.completeError,
+            onDone: finished.complete,
+            cancelOnError: true);
+        await finished.future;
+        final answer = stripThinking(partial);
+        if (answer.isNotEmpty) {
+          await widget.store.add(id, 'assistant', answer);
         }
-        await widget.store.add(id, 'assistant', partial);
       }
     } catch (e) {
       if (mounted) {
@@ -126,6 +164,11 @@ class _ChatPageState extends State<ChatPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('MEDHA'), actions: [
+          IconButton(
+              tooltip: 'Daily planner',
+              icon: const Icon(Icons.checklist),
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => TasksPage(widget.store)))),
           IconButton(
               tooltip: 'Memory and privacy',
               icon: const Icon(Icons.psychology),
@@ -197,6 +240,29 @@ class _ChatPageState extends State<ChatPage> {
                   child: Text(widget.engine.status)),
             Expanded(
               child: ListView(padding: const EdgeInsets.all(12), children: [
+                if (messages.isEmpty && !busy) ...[
+                  const SizedBox(height: 40),
+                  Center(
+                      child: ClipRRect(
+                          borderRadius: BorderRadius.circular(32),
+                          child: Image.asset('assets/logo.png', width: 140))),
+                  const SizedBox(height: 24),
+                  Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        for (final p in const {
+                          'Rewrite': 'Rewrite this politely: ',
+                          'Summarise': 'Summarise this: ',
+                          'Translate': 'Translate to Hindi: ',
+                          'Troubleshoot': 'Help me fix this problem: ',
+                        }.entries)
+                          ActionChip(
+                              label: Text(p.key),
+                              onPressed: () => input.text = p.value),
+                      ]),
+                ],
+                if (busy) const LinearProgressIndicator(),
                 for (final m in messages)
                   Align(
                     alignment: m['role'] == 'user'
@@ -205,14 +271,18 @@ class _ChatPageState extends State<ChatPage> {
                     child: Card(
                         child: Padding(
                             padding: const EdgeInsets.all(12),
-                            child: SelectableText(m['content'] as String))),
+                            child: SelectableText(stripThinking(m['content'] as String)))),
                   ),
-                if (partial.isNotEmpty) Text(partial),
+                if (partial.isNotEmpty) Text(stripThinking(partial)),
               ]),
             ),
             Padding(
               padding: const EdgeInsets.all(8),
               child: Row(children: [
+                IconButton(
+                    tooltip: 'Attach text file',
+                    onPressed: busy ? null : attach,
+                    icon: const Icon(Icons.attach_file)),
                 Expanded(
                     child: TextField(
                         controller: input,
@@ -220,9 +290,9 @@ class _ChatPageState extends State<ChatPage> {
                         maxLines: 4,
                         decoration:
                             const InputDecoration(hintText: 'Message'))),
-                IconButton(
-                    onPressed: busy ? null : send,
-                    icon: const Icon(Icons.send)),
+                IconButton.filled(
+                    onPressed: busy ? stop : send,
+                    icon: Icon(busy ? Icons.stop : Icons.send)),
               ]),
             ),
           ]),
