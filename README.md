@@ -3,28 +3,27 @@
 ### 🚀 Your On-Device AI Assistant for Android
 
 <p align="center">
-&#x20; <img src="assets/logo.png" alt="MEDHA Logo" width="180">
+  <img src="assets/logo.png" alt="MEDHA Logo" width="180">
 </p>
 
 <p align="center">
-&#x20; <strong>🧠 Local Intelligence. 📱 Android Integration. 🔒 On-Device AI.</strong>
-&#x20; <br>
-&#x20; Exploring the possibilities of running AI directly on Android devices.
+  <strong>🧠 Local Intelligence. 📱 Android Integration. 🔒 On-Device AI.</strong>
+  <br>
+  Exploring the possibilities of running AI directly on Android devices.
 </p>
 
 <p align="center">
-&#x20; <img src="[https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge\&logo=android\&logoColor=white)" alt="Android">
-&#x20; <img src="[https://img.shields.io/badge/Framework-Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white](https://img.shields.io/badge/Framework-Flutter-02569B?style=for-the-badge\&logo=flutter\&logoColor=white)" alt="Flutter">
-&#x20; <img src="[https://img.shields.io/badge/Language-Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white](https://img.shields.io/badge/Language-Dart-0175C2?style=for-the-badge\&logo=dart\&logoColor=white)" alt="Dart">
-&#x20; <img src="[https://img.shields.io/badge/Native-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white](https://img.shields.io/badge/Native-Kotlin-7F52FF?style=for-the-badge\&logo=kotlin\&logoColor=white)" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/Framework-Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter">
+  <img src="https://img.shields.io/badge/Language-Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white" alt="Dart">
+  <img src="https://img.shields.io/badge/Native-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin">
 </p>
 
 <p align="center">
-&#x20; <img src="[https://img.shields.io/badge/AI-Qwen3--1.7B-orange?style=flat-square](https://img.shields.io/badge/AI-Qwen3--1.7B-orange?style=flat-square)" alt="Qwen3">
-&#x20; <img src="[https://img.shields.io/badge/Inference-On--Device-blue?style=flat-square](https://img.shields.io/badge/Inference-On--Device-blue?style=flat-square)" alt="On Device">
-&#x20; <img src="[https://img.shields.io/badge/Status-Work%20in%20Progress-yellow?style=flat-square](https://img.shields.io/badge/Status-Work%20in%20Progress-yellow?style=flat-square)" alt="Work in Progress">
+  <img src="https://img.shields.io/badge/AI-Qwen3--1.7B-orange?style=flat-square" alt="Qwen3">
+  <img src="https://img.shields.io/badge/Inference-On--Device-blue?style=flat-square" alt="On Device">
+  <img src="https://img.shields.io/badge/Status-Work%20in%20Progress-yellow?style=flat-square" alt="Work in Progress">
 </p>
-
 ---
 
 > [!WARNING]
@@ -520,3 +519,4 @@ No license has been specified for this repository yet. Do not assume unrestricte
 &#x20; <br><br>
 &#x20; 🚧 <strong>Currently Under Active Development</strong>
 </p>
+
