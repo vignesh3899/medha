@@ -4,25 +4,6 @@ import 'store.dart';
 import 'tasks_page.dart';
 import 'theme.dart';
 
-class SplashPage extends StatelessWidget {
-  const SplashPage({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: violetBlack,
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset('assets/logo.png', width: 180),
-            const SizedBox(height: 32),
-            const CircularProgressIndicator(color: lavender),
-            const SizedBox(height: 16),
-            const Text('Preparing the AI model…\nThe first start can take a few minutes.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white)),
-          ]),
-        ),
-      );
-}
-
 class SettingsPage extends StatelessWidget {
   const SettingsPage(this.store, {super.key});
   final Store store;

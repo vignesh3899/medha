@@ -429,7 +429,7 @@ class Tools(private val activity: Activity) {
         thread {
             try {
                 val value: Any =
-                    if (code == 41) read(uri) else search(uri)
+                    if (code == 41) mapOf("name" to nameOf(uri), "text" to read(uri)) else search(uri)
 
                 activity.runOnUiThread {
                     result.success(value)
@@ -445,6 +445,11 @@ class Tools(private val activity: Activity) {
             }
         }
     }
+
+    private fun nameOf(uri: Uri): String =
+        activity.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: "file"
 
     private fun read(uri: Uri): String {
         val resolver = activity.contentResolver

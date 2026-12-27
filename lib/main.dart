@@ -11,6 +11,8 @@ import 'tools_page.dart';
 import 'channel_engine.dart';
 import 'engine.dart';
 import 'store.dart';
+import 'glass.dart';
+import 'recipes_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -97,7 +99,7 @@ DateTime? parseCalendarDate(String text) {
     ),
   ];
 
-  Match? match;
+  RegExpMatch? match;
   var dayFirst = false;
 
   for (var i = 0; i < patterns.length; i++) {
@@ -233,12 +235,35 @@ class _ChatPageState extends State<ChatPage> {
     super.dispose();
   }
 
+  Map<String, String>? file;
+
+  Future<void> cook() async {
+    final prompt = await Navigator.push<String>(
+        context, MaterialPageRoute(builder: (_) => const RecipesPage()));
+    if (prompt != null && mounted && !busy) {
+      input.text = prompt;
+      await send();
+    }
+  }
+
+  void go(Widget page) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  Future<void> openSettings() async {
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => SettingsPage(widget.store)));
+    current = null;
+    messages = [];
+    pendingCalendarTitle = null;
+    await refresh();
+  }
+
   Future<void> attach() async {
     try {
-      final text = await tools.invokeMethod<String>('pickText');
+      final text = await tools.invokeMapMethod<String, String>('pickText');
 
       if (text != null && mounted) {
-        input.text = 'Summarise this file:\n$text';
+        setState(() => file = text);
       }
     } on PlatformException catch (e) {
       if (mounted) {
@@ -393,9 +418,16 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> send() async {
-    final text = input.text.trim();
+    final typed = input.text.trim();
+    final doc = file;
 
-    if (text.isEmpty || busy) return;
+    if ((typed.isEmpty && doc == null) || busy) return;
+
+    final text = doc == null
+        ? typed
+        : '📄 ${doc['name']}\n${typed.isEmpty ? 'Summarise this file' : typed}'
+            '\n[FILE]\n${doc['text']}';
+    file = null;
 
     setState(() => busy = true);
     input.clear();
@@ -407,7 +439,7 @@ class _ChatPageState extends State<ChatPage> {
       await refresh();
 
       // Check calendar requests before sending anything to Qwen.
-      final handled = await handleCalendarRequest(text, id);
+      final handled = doc == null && await handleCalendarRequest(text, id);
 
       // Ordinary messages continue to use the local AI model.
       if (!handled && widget.engine.isReady) {
@@ -523,49 +555,25 @@ class _ChatPageState extends State<ChatPage> {
           title: const Text('MEDHA'),
           actions: [
             IconButton(
-              tooltip: 'Files and calendar',
-              icon: const Icon(Icons.folder_open),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ToolsPage(),
-                ),
-              ),
-            ),
+                tooltip: 'Cook with what you have',
+                icon: const Icon(Icons.restaurant_menu),
+                onPressed: busy ? null : cook),
             IconButton(
-              tooltip: 'Daily planner',
-              icon: const Icon(Icons.checklist),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => TasksPage(widget.store),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Settings',
-              icon: const Icon(Icons.settings),
-              onPressed: busy
-                  ? null
-                  : () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SettingsPage(widget.store),
-                        ),
-                      );
-
-                      current = null;
-                      messages = [];
-                      pendingCalendarTitle = null;
-
-                      await refresh();
-                    },
-            ),
-            IconButton(
-              tooltip: 'New chat',
-              icon: const Icon(Icons.add_comment),
-              onPressed: busy ? null : () => open(null),
+                tooltip: 'New chat',
+                icon: const Icon(Icons.add_comment_outlined),
+                onPressed: busy ? null : () => open(null)),
+            PopupMenuButton<int>(
+              enabled: !busy,
+              onSelected: (v) => v == 0
+                  ? go(const ToolsPage())
+                  : v == 1
+                      ? go(TasksPage(widget.store))
+                      : openSettings(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 0, child: Text('Files and calendar')),
+                PopupMenuItem(value: 1, child: Text('Daily planner')),
+                PopupMenuItem(value: 2, child: Text('Settings')),
+              ],
             ),
           ],
         ),
@@ -627,107 +635,63 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
         ),
-        body: SafeArea(
-          child: Column(
-            children: [
+        body: Backdrop(
+          child: SafeArea(
+            child: Column(children: [
               if (!widget.engine.isReady)
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(widget.engine.status),
-                ),
+                Glass(child: Text(widget.engine.status)),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(12),
-                  children: [
-                    if (messages.isEmpty && !busy) ...[
-                      const SizedBox(height: 40),
-                      Center(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(32),
-                          child: Image.asset(
-                            'assets/logo.png',
-                            width: 140,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
+                child: messages.isEmpty && !busy
+                    ? Welcome(
+                        onPrompt: (p) => input.text = p, onCook: cook)
+                    : ListView(
+                        reverse: true,
+                        padding: const EdgeInsets.all(12),
                         children: [
-                          for (final p in const {
-                            'Rewrite': 'Rewrite this politely: ',
-                            'Summarise': 'Summarise this: ',
-                            'Translate': 'Translate to Hindi: ',
-                            'Troubleshoot': 'Help me fix this problem: ',
-                          }.entries)
-                            ActionChip(
-                              label: Text(p.key),
-                              onPressed: () => input.text = p.value,
-                            ),
+                          if (busy && stripThinking(partial).isEmpty)
+                            const TypingDots(),
+                          if (stripThinking(partial).isNotEmpty)
+                            Bubble(stripThinking(partial), mine: false),
+                          for (final m in messages.reversed)
+                            Bubble(stripThinking(m['content'] as String),
+                                key: ValueKey(m['id']),
+                                mine: m['role'] == 'user'),
                         ],
                       ),
-                    ],
-                    if (busy) const LinearProgressIndicator(),
-                    for (final m in messages)
-                      Align(
-                        alignment: m['role'] == 'user'
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        child: Card(
-                          color: m['role'] == 'user'
-                              ? Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer
-                              : null,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: SelectableText(
-                              stripThinking(m['content'] as String),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (partial.isNotEmpty)
-                      Text(stripThinking(partial)),
-                  ],
-                ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Attach text file',
-                      onPressed: busy ? null : attach,
-                      icon: const Icon(Icons.attach_file),
+              Glass(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (file != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: InputChip(
+                        avatar: Icon(fileIcon(file!['name']!)),
+                        label: Text('${file!['name']} attached',
+                            overflow: TextOverflow.ellipsis),
+                        onDeleted: () => setState(() => file = null),
+                      ),
                     ),
+                  Row(children: [
+                    IconButton(
+                        tooltip: 'Attach PDF or text file',
+                        onPressed: busy ? null : attach,
+                        icon: const Icon(Icons.attach_file)),
                     Expanded(
                       child: TextField(
                         controller: input,
                         minLines: 1,
                         maxLines: 4,
                         decoration: const InputDecoration(
-                          hintText: 'Message',
-                        ),
-                        onSubmitted: (_) {
-                          if (!busy) send();
-                        },
+                            hintText: 'Message MEDHA', filled: false),
                       ),
                     ),
                     IconButton.filled(
-                      onPressed: busy ? stop : send,
-                      icon: Icon(
-                        busy ? Icons.stop : Icons.send,
-                      ),
-                    ),
-                  ],
-                ),
+                        onPressed: busy ? stop : send,
+                        icon: Icon(busy ? Icons.stop : Icons.arrow_upward)),
+                  ]),
+                ]),
               ),
-            ],
+            ]),
           ),
         ),
       );
