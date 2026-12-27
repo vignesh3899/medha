@@ -45,6 +45,32 @@ class _TasksPageState extends State<TasksPage> {
     }
   }
 
+  Future<void> remind(int id, String title) async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+        context: context,
+        firstDate: now,
+        lastDate: now.add(const Duration(days: 365)));
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    if (time == null) return;
+    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    var note = 'Reminder set';
+    if (!at.isAfter(DateTime.now())) {
+      note = 'Pick a time in the future';
+    } else {
+      try {
+        await tools.invokeMethod('remind',
+            {'id': id, 'title': title, 'at': at.millisecondsSinceEpoch});
+      } on PlatformException catch (e) {
+        note = '${e.message}';
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Daily planner')),
@@ -74,6 +100,11 @@ class _TasksPageState extends State<TasksPage> {
                       await load();
                     },
                     secondary: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                          tooltip: 'Remind me',
+                          icon: const Icon(Icons.alarm),
+                          onPressed: () =>
+                              remind(t['id'] as int, t['title'] as String)),
                       IconButton(
                           tooltip: 'Add to calendar',
                           icon: const Icon(Icons.event),

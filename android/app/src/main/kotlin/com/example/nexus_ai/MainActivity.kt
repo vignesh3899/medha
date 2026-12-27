@@ -19,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
@@ -43,7 +44,7 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var inferenceEngine: InferenceEngine
 
-    private var pick: MethodChannel.Result? = null
+    private lateinit var tools: Tools
     private var modelReady = false
     private var used = false
     private var generationJob: Job? = null
@@ -84,30 +85,9 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        tools = Tools(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "medha/tools")
-            .setMethodCallHandler { call, result ->
-                try {
-                    when (call.method) {
-                        "calendar" -> {
-                            startActivity(Intent(Intent.ACTION_INSERT)
-                                .setData(CalendarContract.Events.CONTENT_URI)
-                                .putExtra(CalendarContract.Events.TITLE, call.arguments as String))
-                            result.success(null)
-                        }
-                        "pickText" -> {
-                            pick?.success(null)
-                            pick = result
-                            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("text/*"), 41)
-                        }
-                        else -> result.notImplemented()
-                    }
-                } catch (e: Exception) {
-                    pick = null
-                    result.error("TOOL", "No app can do this", null)
-                }
-            }
+            .setMethodCallHandler { call, result -> tools.handle(call, result) }
 
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -167,6 +147,18 @@ class MainActivity : FlutterActivity() {
 
             val modelFile = File(modelDirectory, MODEL_NAME)
 
+            // First launch: copy the model out of the APK. Rename at the end so
+            // an interrupted copy is never mistaken for a complete model.
+            if (modelFile.length() < 1_000_000) withContext(Dispatchers.IO) {
+                val part = File(modelDirectory, "$MODEL_NAME.part")
+                assets.open("models/$MODEL_NAME").use { input ->
+                    part.outputStream().use { input.copyTo(it, 1 shl 20) }
+                }
+                check(part.length() > 1_000_000) { "Model in APK is only a Git LFS pointer" }
+                modelFile.delete()
+                check(part.renameTo(modelFile)) { "Could not save the model" }
+            }
+
             if (!modelFile.exists()) {
                 throw IllegalStateException(
                     "Model file not found: ${modelFile.absolutePath}"
@@ -194,18 +186,12 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 41) return
-        val result = pick ?: return
-        pick = null
-        val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null) return result.success(null)
-        try {
-            val buffer = CharArray(3000)
-            val count = contentResolver.openInputStream(uri)!!.bufferedReader().use { it.read(buffer) }
-            result.success(String(buffer, 0, maxOf(count, 0)))
-        } catch (e: Exception) {
-            result.error("FILE", "Could not read that file", null)
-        }
+        tools.onResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, grants)
+        tools.onPermission(code, grants)
     }
 
     override fun onDestroy() {

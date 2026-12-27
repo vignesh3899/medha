@@ -28,6 +28,9 @@ android {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
+    androidResources {
+        noCompress += "gguf"
+    }
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -36,6 +39,8 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
@@ -50,6 +55,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // Local llama.cpp native Android library
     implementation(files("libs/lib-release.aar"))
 
